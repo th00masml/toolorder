@@ -175,12 +175,13 @@ def run_agent(client, budget, task):
 
 def collect(client, runs, limit, path=SAVED):
     budget, jobs = Budget(limit), [t for t in TASKS for _ in range(runs)]
+    first = run_agent(client, budget, jobs[0])  # alone, so that a bad key or no credit stops before anything is saved
     with path.open("w", encoding="utf-8", newline="\n") as out:
         def save(record):
             out.write(json.dumps(record, ensure_ascii=False) + "\n")
             out.flush()
 
-        save(run_agent(client, budget, jobs[0]))  # alone first, so that a bad key or no credit stops at once
+        save(first)
         with ThreadPoolExecutor(8) as pool:
             for record in pool.map(lambda t: run_agent(client, budget, t), jobs[1:]):
                 save(record)

@@ -66,6 +66,14 @@ def test_the_limit_stops_before_the_request(one_task, tmp_path):
     assert 1 <= len(requests) < 27
 
 
+def test_a_refused_first_request_leaves_no_file(one_task, tmp_path):
+    refuse = httpx.MockTransport(lambda request: httpx.Response(429, json={"error": {"message": "no credits"}}))
+    broke = OpenAI(api_key="test", max_retries=0, http_client=httpx.Client(transport=refuse))
+    with pytest.raises(Exception, match="no credits"):
+        live_shop.collect(broke, 2, 1.0, tmp_path / "runs.jsonl")
+    assert not (tmp_path / "runs.jsonl").exists()
+
+
 @pytest.mark.parametrize("a", list(live_shop.TOOLS))
 @pytest.mark.parametrize("b", list(live_shop.TOOLS))
 def test_rules_match_the_tools(a, b):
