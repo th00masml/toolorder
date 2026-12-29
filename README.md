@@ -64,7 +64,7 @@ Two calls may swap when neither writes anything that the other reads or writes. 
 - **Doubt counts as a dependency.** A tool missing from the rules, or a call without the argument a template needs, may not swap with anything.
 - An order that your policy requires is also an effect. If identity must be checked before a refund, let `verify_identity` write `"identity"` and `refund` read it.
 
-Runs can be lists of OpenAI chat, Anthropic or LangChain messages, or plain `(name, args)` pairs. A format it does not recognise raises an error instead of being read as an empty run.
+Runs can be lists of OpenAI (Chat Completions or Responses), Anthropic or LangChain messages, or plain `(name, args)` pairs. A format it does not recognise raises an error instead of being read as an empty run.
 
 ## Does this happen in practice?
 

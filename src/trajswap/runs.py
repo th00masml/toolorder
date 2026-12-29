@@ -56,7 +56,8 @@ def _one(item: Any) -> Call:
 def tool_calls(run: Iterable[Any]) -> list[Call]:
     """The tool calls of a run, in order.
 
-    Each item is a message (OpenAI chat, Anthropic or LangChain, as a dict or an object), a
+    Each item is a message (OpenAI chat, Anthropic or LangChain) or an OpenAI Responses item, as
+    a dict or an object, a
     `Call`, a `(name, args)` pair, or a `{"name": ..., "args": ...}` dict. Anything else raises
     an error, because a run that was silently read as empty would make a test pass.
     """
@@ -66,6 +67,10 @@ def tool_calls(run: Iterable[Any]) -> list[Call]:
             out.append(item)
         elif isinstance(item, tuple) and len(item) == 2:
             out.append(_call(*item))
+        elif _get(item, "type") == "function_call":
+            out.append(_one(item))
+        elif _get(item, "type") in ("function_call_output", "reasoning"):
+            continue
         elif isinstance(item, Mapping) and "role" not in item and "name" in item and ("args" in item or "arguments" in item):
             out.append(_one(item))
         else:

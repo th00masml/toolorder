@@ -26,6 +26,16 @@ def test_openai_messages():
     assert tool_calls([as_object]) == WANT[:1]
 
 
+def test_openai_responses_items():
+    run = [{"role": "user", "content": "hi"},
+           SimpleNamespace(type="reasoning", content=None),
+           SimpleNamespace(type="function_call", call_id="x", name="get", arguments='{"id": 1}'),
+           {"type": "function_call_output", "call_id": "x", "output": "ok"},
+           {"type": "function_call", "call_id": "y", "name": "note", "arguments": "{}"},
+           SimpleNamespace(type="message", role="assistant", content=[SimpleNamespace(type="output_text", text="ok")])]
+    assert tool_calls(run) == WANT
+
+
 def test_anthropic_messages():
     run = [{"role": "user", "content": "hi"},
            {"role": "assistant", "content": [{"type": "text", "text": "ok"},
@@ -54,7 +64,7 @@ def test_langchain_invalid_calls_are_not_dropped():
     {"messages": []},
     {"role": "model", "parts": []},
     {"role": "assistant", "content": None, "function_call": {"name": "get", "arguments": "{}"}},
-    {"type": "function_call_output", "output": "ok"},
+    {"type": "web_search_call", "id": "x"},
 ])
 def test_unknown_formats_are_errors(item):
     with pytest.raises(TypeError, match="cannot read tool calls"):
