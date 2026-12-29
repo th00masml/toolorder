@@ -92,6 +92,42 @@ def test_assert_equivalent():
         assert_equivalent([c("get", 1), c("set", 1)], [c("set", 1), c("get", 1)], RULES)
 
 
+def test_optional_calls_do_not_count():
+    rules = RULES | {"list": Effects(reads="order:*", optional=True)}
+    diff = compare([c("list"), c("get", 1), c("set", 1)], [c("get", 1), c("set", 1)], rules)
+    assert diff and diff.skipped == [Call("list")]
+    assert "optional calls in one run only: list()" in str(diff)
+    assert compare([c("list"), c("set", 1)], [c("set", 1), c("list")], rules)  # nor does their order
+    assert not compare([c("list"), c("get", 1), c("set", 1)], [c("set", 1), c("get", 1)], rules)
+    assert not compare([c("get", 1)], [c("list")], rules)
+
+
+def test_only_tools_that_write_nothing_can_be_optional():
+    with pytest.raises(ValueError, match="cannot be optional"):
+        Effects(writes="x", optional=True)
+
+
+@pytest.mark.parametrize("as_function", [False, True])
+def test_ignored_arguments_do_not_count(as_function):
+    effects = Effects(writes="order:1", ignore="text")
+    rules = {"note": (lambda args: effects) if as_function else effects, "get": Effects(reads="order:1")}
+
+    def note(text, id=1):
+        return "note", {"id": id, "text": text}
+
+    assert compare([note("a")], [note("b")], rules)
+    assert compare([note("a")], [("note", {"id": 1})], rules)
+    assert not compare([note("a")], [note("a", id=2)], rules)
+    assert not compare([note("a")], [note("a"), note("b")], rules)
+    assert not compare([note("a"), ("get", {})], [("get", {}), note("b")], rules)
+
+
+def test_an_ignored_argument_cannot_name_a_resource():
+    rules = {"note": Effects(writes="{text}", ignore="text"), "get": Effects(reads="b")}
+    diff = compare([("note", {"text": "a"}), ("get", {})], [("get", {}), ("note", {"text": "a"})], rules)
+    assert "no single value for 'text'" in diff.reordered[0][2]
+
+
 def execute(run):
     """Run the toy tools for real; `set` depends on the old value, so its order shows."""
     store, replies = {1: 1, 2: 1}, Counter()

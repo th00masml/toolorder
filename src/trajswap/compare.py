@@ -20,15 +20,23 @@ class Effects:
 
     `"order:{order_id}"` is filled in from the call's arguments. A name ending in `*` stands for
     every resource that starts that way: `"order:*"` is all orders.
+
+    Two options forgive more, and can hide a real problem:
+    `optional=True` leaves the tool's calls out of the comparison. Only for tools that write nothing.
+    `ignore="text"` leaves out that argument (or several), so calls that differ only there are the same.
     """
 
     reads: Iterable[str] = ()
     writes: Iterable[str] = ()
+    optional: bool = False
+    ignore: Iterable[str] = ()
 
     def __post_init__(self):
-        for side in ("reads", "writes"):
+        for side in ("reads", "writes", "ignore"):
             value = getattr(self, side)
             object.__setattr__(self, side, (value,) if isinstance(value, str) else tuple(value))
+        if self.optional and self.writes:
+            raise ValueError("a tool that writes something cannot be optional")
 
 
 Rules = Mapping[str, Union[Effects, Callable[[Mapping[str, Any]], Effects]]]
@@ -49,20 +57,38 @@ def _fill(template: str, call: Call) -> str:
     return "".join(out)
 
 
-def _effects(call: Call, rules: Rules) -> Union[Effects, str]:
-    """The call's effects, or the reason why they are unknown."""
+def _rule(call: Call, rules: Rules) -> Union[Effects, None]:
     rule = rules.get(call.name)
-    if rule is None:
-        return f"{call.name} is not in the rules"
-    if isinstance(rule, Effects):
-        try:
-            return Effects(*([_fill(t, call) for t in side] for side in (rule.reads, rule.writes)))
-        except LookupError as error:
-            return str(error)
+    if rule is None or isinstance(rule, Effects):
+        return rule
     found = rule(call.args)
     if not isinstance(found, Effects):
         raise TypeError(f"the rule for {call.name} returned {found!r}, not Effects")
     return found
+
+
+def _split(calls: list[Call], rules: Rules) -> tuple[list[Call], list[Call]]:
+    """The calls to compare, without their ignored arguments, and the optional calls."""
+    compared, optional = [], []
+    for call in calls:
+        rule = _rule(call, rules)
+        if rule and rule.ignore:
+            call = Call(call.name, {k: v for k, v in call.args.items() if k not in rule.ignore})
+        (optional if rule and rule.optional else compared).append(call)
+    return compared, optional
+
+
+def _effects(call: Call, rules: Rules) -> Union[Effects, str]:
+    """The call's effects, or the reason why they are unknown."""
+    rule = _rule(call, rules)
+    if rule is None:
+        return f"{call.name} is not in the rules"
+    if rules[call.name] is not rule:  # made by a function, so already filled in
+        return rule
+    try:
+        return Effects(*([_fill(t, call) for t in side] for side in (rule.reads, rule.writes)))
+    except LookupError as error:
+        return str(error)
 
 
 def _overlap(a: str, b: str) -> bool:
@@ -100,6 +126,8 @@ class Diff:
     """Pairs in the expected order that the actual run reversed although they may not swap, with the reason."""
     harmless: int
     """How many reversed pairs may swap."""
+    skipped: list[Call]
+    """Calls of optional tools that only one of the runs has."""
 
     @property
     def equivalent(self) -> bool:
@@ -110,6 +138,8 @@ class Diff:
 
     def __str__(self):
         ignored = f"{self.harmless} harmless swap{'' if self.harmless == 1 else 's'} ignored"
+        if self.skipped:
+            ignored += f"; optional calls in one run only: {', '.join(map(str, self.skipped))}"
         if self.equivalent:
             return f"runs are equivalent ({ignored})"
         lines = ["runs are not equivalent"]
@@ -137,7 +167,9 @@ def compare(expected: Iterable[Any], actual: Iterable[Any], rules: Rules) -> Dif
     A tool that is not in `rules` may not swap with anything. A repeated call is matched by
     count: the first with the first, the second with the second.
     """
-    a, b = tool_calls(expected), tool_calls(actual)
+    (a, a_optional), (b, b_optional) = (_split(tool_calls(run), rules) for run in (expected, actual))
+    x, y = Counter(a_optional), Counter(b_optional)
+    skipped = list(((x - y) + (y - x)).elements())
     effects = {call: _effects(call, rules) for call in {*a, *b}}
     where = _positions(b)
     shared = [(call, where[call, n]) for (call, n) in _positions(a) if (call, n) in where]
@@ -150,7 +182,7 @@ def compare(expected: Iterable[Any], actual: Iterable[Any], rules: Rules) -> Dif
             else:
                 harmless += 1
     return Diff(list((Counter(a) - Counter(b)).elements()), list((Counter(b) - Counter(a)).elements()),
-                reordered, harmless)
+                reordered, harmless, skipped)
 
 
 def assert_equivalent(expected: Iterable[Any], actual: Iterable[Any], rules: Rules) -> None:

@@ -64,6 +64,11 @@ Two calls may swap when neither writes anything that the other reads or writes. 
 - **Doubt counts as a dependency.** A tool missing from the rules, or a call without the argument a template needs, may not swap with anything.
 - An order that your policy requires is also an effect. If identity must be checked before a refund, let `verify_identity` write `"identity"` and `refund` read it.
 
+Two options forgive differences other than order. Both are off by default, because each can hide a real problem:
+
+- `Effects(reads="order:*", optional=True)` leaves a lookup out of the comparison, so runs may make it or not, at any point. Do not use it for a check that must happen, such as whether a product can be returned. It is refused for tools that write something.
+- `Effects(writes="order:{order_id}", ignore="text")` leaves out an argument whose wording varies, such as the text of a note. Wrong text then passes too.
+
 Runs can be lists of OpenAI (Chat Completions or Responses), Anthropic or LangChain messages, or plain `(name, args)` pairs. A format it does not recognise raises an error instead of being read as an empty run.
 
 ## Does this happen in practice?
