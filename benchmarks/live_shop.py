@@ -1,6 +1,6 @@
 """Run a small shop agent several times per task and compare its runs with trajswap.
 
-usage: python benchmarks/live_shop.py run [--runs 10] [--max-usd 1.0]   calls the OpenAI API (paid)
+usage: python benchmarks/live_shop.py run [--runs 10] [--max-usd 1.0]   calls the Claude API (paid)
        python benchmarks/live_shop.py report                            reads the saved runs (free)
 
 The tools change a real in-memory store, so what the rule says can be checked against what happened.
@@ -8,6 +8,7 @@ The tools change a real in-memory store, so what the rule says can be checked ag
 import argparse
 import copy
 import json
+import os
 import threading
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -16,8 +17,8 @@ from pathlib import Path
 
 from trajswap import Effects, compare
 
-MODEL, EFFORT = "gpt-6-luna", "low"
-INPUT_USD, CACHED_USD, OUTPUT_USD = 0.125e-6, 0.01e-6, 0.50e-6  # input at the dearer cache-write price
+MODEL, EFFORT = "claude-haiku-5-5", "low"
+INPUT_USD, OUTPUT_USD = 0.10e-6, 0.50e-6  # prompts up to 100,000 tokens; nothing is cached
 MAX_TURNS, MAX_OUTPUT = 15, 3000
 SAVED = Path(__file__).parent / "live_shop_runs.jsonl"
 
@@ -130,7 +131,8 @@ class Budget:
 
     def request(self, send, size):
         # A token is at least one byte, so the request's length in bytes bounds its tokens.
-        worst = size * INPUT_USD + MAX_OUTPUT * OUTPUT_USD
+        # The API adds a tool-use system prompt of its own; 2000 leaves room for it.
+        worst = (size + 2000) * INPUT_USD + MAX_OUTPUT * OUTPUT_USD
         with self.lock:
             if self.spent + self.held + worst > self.limit:
                 raise SystemExit(f"stopped: the next request could pass the {self.limit} USD limit")
@@ -138,9 +140,7 @@ class Budget:
         cost = worst  # if the request fails, assume it was billed
         try:
             response = send()
-            u = response.usage
-            cached = u.input_tokens_details.cached_tokens
-            cost = (u.input_tokens - cached) * INPUT_USD + cached * CACHED_USD + u.output_tokens * OUTPUT_USD
+            cost = response.usage.input_tokens * INPUT_USD + response.usage.output_tokens * OUTPUT_USD
             return response
         finally:
             with self.lock:
@@ -149,28 +149,29 @@ class Budget:
 
 
 def run_agent(client, budget, task):
-    shop, items, calls = Shop(), [{"role": "user", "content": TASKS[task]}], []
-    tools = [{"type": "function", "name": n, "description": d, "strict": True,
-              "parameters": {"type": "object", "properties": {p: {"type": "string"} for p in ps},
-                             "required": ps, "additionalProperties": False}} for n, (d, ps) in TOOLS.items()]
+    shop, messages, calls = Shop(), [{"role": "user", "content": TASKS[task]}], []
+    tools = [{"name": n, "description": d, "strict": True,
+              "input_schema": {"type": "object", "properties": {p: {"type": "string"} for p in ps},
+                               "required": ps, "additionalProperties": False}} for n, (d, ps) in TOOLS.items()]
     for _ in range(MAX_TURNS):
-        size = len(json.dumps([SYSTEM, tools, items], default=lambda x: x.model_dump()))
-        response = budget.request(lambda: client.responses.create(
-            model=MODEL, instructions=SYSTEM, input=items, tools=tools, reasoning={"effort": EFFORT},
-            max_output_tokens=MAX_OUTPUT, store=False, include=["reasoning.encrypted_content"]), size)
-        items += response.output
-        todo = [i for i in response.output if i.type == "function_call"]
-        for c in todo:
-            args = json.loads(c.arguments)
-            reply = shop.call(c.name, args)
-            calls.append({"name": c.name, "args": args, "reply": reply})
-            items.append({"type": "function_call_output", "call_id": c.call_id, "output": reply})
-        if not todo:
+        size = len(json.dumps([SYSTEM, tools, messages], default=lambda x: x.model_dump()))
+        response = budget.request(lambda: client.messages.create(
+            model=MODEL, system=SYSTEM, messages=messages, tools=tools, output_config={"effort": EFFORT},
+            max_tokens=MAX_OUTPUT), size)
+        messages.append({"role": "assistant", "content": response.content})
+        if response.stop_reason != "tool_use":
             break
-    # The library must read the raw items of the API exactly as this loop did.
-    assert compare(items, [(c["name"], c["args"]) for c in calls], {}), "trajswap misread the run"
-    return {"task": task, "finished": not todo and response.status == "completed", "calls": calls,
-            "state": shop.db, "answer": response.output_text}
+        results = []
+        for c in response.content:
+            if c.type == "tool_use":
+                reply = shop.call(c.name, c.input)
+                calls.append({"name": c.name, "args": c.input, "reply": reply})
+                results.append({"type": "tool_result", "tool_use_id": c.id, "content": reply})
+        messages.append({"role": "user", "content": results})
+    # The library must read the raw messages of the API exactly as this loop did.
+    assert compare(messages, [(c["name"], c["args"]) for c in calls], {}), "trajswap misread the run"
+    return {"task": task, "finished": response.stop_reason == "end_turn", "calls": calls, "state": shop.db,
+            "answer": "".join(c.text for c in response.content if c.type == "text")}
 
 
 def collect(client, runs, limit, path=SAVED):
@@ -182,7 +183,7 @@ def collect(client, runs, limit, path=SAVED):
             out.flush()
 
         save(first)
-        with ThreadPoolExecutor(8) as pool:
+        with ThreadPoolExecutor(4) as pool:
             for record in pool.map(lambda t: run_agent(client, budget, t), jobs[1:]):
                 save(record)
     print(f"{len(jobs)} runs, {budget.spent:.4f} USD by the token counts")
@@ -229,11 +230,14 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["run", "report"])
     parser.add_argument("--runs", type=int, default=10)
     parser.add_argument("--max-usd", type=float, default=1.0)
+    parser.add_argument("--key-variable", default="ANTHROPIC_API_KEY", help="environment variable that holds the key")
     options = parser.parse_args()
     if options.command == "run":
-        from openai import OpenAI
+        from anthropic import Anthropic
 
         if SAVED.exists():
             raise SystemExit(f"{SAVED} already exists; move it away first")
-        collect(OpenAI(), options.runs, options.max_usd)
+        # The address is fixed because other programs may point ANTHROPIC_BASE_URL at a proxy.
+        client = Anthropic(api_key=os.environ[options.key_variable], base_url="https://api.anthropic.com", max_retries=6)
+        collect(client, options.runs, options.max_usd)
     report()

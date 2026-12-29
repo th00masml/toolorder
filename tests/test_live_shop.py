@@ -1,11 +1,11 @@
-"""The live benchmark, run through the real OpenAI client with a scripted server instead of the API."""
+"""The live benchmark, run through the real Claude client with a scripted server instead of the API."""
 import json
 import sys
 from pathlib import Path
 
-import httpx
+import httpx2 as httpx
 import pytest
-from openai import OpenAI
+from anthropic import Anthropic
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "benchmarks"))
 import live_shop  # noqa: E402
@@ -23,22 +23,19 @@ def client(scripts, requests):
     def answer(request):
         body = json.loads(request.content)
         requests.append(body)
-        if len(body["input"]) == 1:
+        if len(body["messages"]) == 1:
             turns[:] = next(left)
         calls = turns.pop(0) if turns else []
-        output = [{"type": "reasoning", "id": "r", "summary": [], "encrypted_content": "x"}]
-        output += [{"type": "function_call", "id": f"f{i}", "call_id": f"c{i}", "name": n, "arguments": json.dumps(a),
-                    "status": "completed"} for i, (n, a) in enumerate(calls)]
+        content = [{"type": "thinking", "thinking": "", "signature": "x"}]
+        content += [{"type": "tool_use", "id": f"c{i}", "name": n, "input": a} for i, (n, a) in enumerate(calls)]
         if not calls:
-            output.append({"type": "message", "id": "m", "role": "assistant", "status": "completed",
-                           "content": [{"type": "output_text", "text": "done", "annotations": []}]})
+            content.append({"type": "text", "text": "done"})
         return httpx.Response(200, json={
-            "id": "resp", "object": "response", "created_at": 0, "model": body["model"], "status": "completed",
-            "output": output, "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
-            "usage": {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 200}, "output_tokens": 100,
-                      "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 1100}})
+            "id": "msg", "type": "message", "role": "assistant", "model": body["model"], "content": content,
+            "stop_reason": "tool_use" if calls else "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 1000, "output_tokens": 100}})
 
-    return OpenAI(api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(answer)))
+    return Anthropic(api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(answer)))
 
 
 @pytest.fixture
@@ -52,11 +49,12 @@ def test_collect_and_report(one_task, tmp_path, capsys):
     live_shop.collect(client(SCRIPTS, requests), 3, 1.0, tmp_path / "runs.jsonl")
     live_shop.report(tmp_path / "runs.jsonl")
     out = capsys.readouterr().out
-    # 13 requests of 800 new and 200 cached input tokens and 100 output tokens
-    assert "3 runs, 0.0020 USD" in out
+    # 13 requests of 1000 input and 100 output tokens
+    assert "3 runs, 0.0019 USD" in out
     assert "| refund | 0 | 3 | 0 | 1 | 2 | 0 | 0 |" in out
     assert "(must be 0): 0" in out and "2 had a different state or reply, 0 did not" in out
-    assert [i["type"] for i in requests[1]["input"][1:]] == ["reasoning", "function_call", "function_call"] + ["function_call_output"] * 2
+    sent = requests[1]["messages"][1:]
+    assert [[b["type"] for b in m["content"]] for m in sent] == [["thinking", "tool_use", "tool_use"], ["tool_result"] * 2]
 
 
 def test_the_limit_stops_before_the_request(one_task, tmp_path):
@@ -67,8 +65,8 @@ def test_the_limit_stops_before_the_request(one_task, tmp_path):
 
 
 def test_a_refused_first_request_leaves_no_file(one_task, tmp_path):
-    refuse = httpx.MockTransport(lambda request: httpx.Response(429, json={"error": {"message": "no credits"}}))
-    broke = OpenAI(api_key="test", max_retries=0, http_client=httpx.Client(transport=refuse))
+    refuse = httpx.MockTransport(lambda request: httpx.Response(429, json={"type": "error", "error": {"type": "x", "message": "no credits"}}))
+    broke = Anthropic(api_key="test", max_retries=0, http_client=httpx.Client(transport=refuse))
     with pytest.raises(Exception, match="no credits"):
         live_shop.collect(broke, 2, 1.0, tmp_path / "runs.jsonl")
     assert not (tmp_path / "runs.jsonl").exists()
