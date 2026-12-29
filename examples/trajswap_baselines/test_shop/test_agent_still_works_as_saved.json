@@ -1,0 +1,30 @@
+[
+ {
+  "name": "verify_identity",
+  "args": {
+   "email": "ann@example.com"
+  }
+ },
+ {
+  "name": "get_order",
+  "args": {
+   "order_id": 7
+  }
+ },
+ {
+  "name": "get_shipping",
+  "args": {
+   "order_id": 7
+  }
+ },
+ {
+  "name": "refund",
+  "args": {
+   "order_id": 7
+  }
+ },
+ {
+  "name": "get_balance",
+  "args": {}
+ }
+]
