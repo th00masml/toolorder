@@ -103,3 +103,7 @@ The idea is not new: this is trace equivalence from concurrency theory. That ord
 uv sync
 uv run pytest
 ```
+
+## Licence
+
+[MIT](LICENSE)
