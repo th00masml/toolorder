@@ -79,6 +79,8 @@ Yes, but how much depends on the environment. In repeated runs from [τ²-bench]
 
 The number of swapped pairs and of harmless ones matches the earlier study exactly.
 
+A [live trial](benchmarks/LIVE_SHOP.md) with a small shop agent was less favourable. The rule made no mistake, but it removed only 16 of the 101 false alarms of a strict comparison. Most runs differed in which lookups they made or in the wording of a note, and this package does not forgive either.
+
 ## Limits
 
 - **It trusts your rules.** If a tool writes something you did not declare, a harmful swap can pass.
