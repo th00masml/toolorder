@@ -84,13 +84,14 @@ Yes, but how much depends on the environment. In repeated runs from [τ²-bench]
 
 The number of swapped pairs and of harmless ones matches the earlier study exactly.
 
-A [live trial](benchmarks/LIVE_SHOP.md) with a small shop agent was less favourable. The rule made no mistake, but it removed only 16 of the 101 false alarms of a strict comparison. Most runs differed in which lookups they made or in the wording of a note, and this package does not forgive either.
+A [live trial](benchmarks/LIVE_SHOP.md) with a small shop agent was less favourable. The rule made no mistake, but it removed only 16 of the 101 false alarms of a strict comparison. Most runs differed in which lookups they made or in the wording of a note. The two options above came from that. On [new tasks](benchmarks/LIVE_OPTIONS.md) they cut the remaining false alarms from 93 to 33, but they also hid a balance read too early and a note with the wrong text.
 
 ## Limits
 
 - **It trusts your rules.** If a tool writes something you did not declare, a harmful swap can pass.
 - **Resource names are compared as text.** If your tools accept both `W7` and `#w7` for one order, normalise them in a function.
 - **It is cautious.** In telecom many settings affect one reading, so the rule keeps orders apart that made no difference when executed.
+- **It does not know that a check must come first.** A return check made after the refund counts as a harmless swap, unless your rules make the two calls share something.
 - **It compares calls only,** not the tools' replies or the final answer.
 - **Parallel calls count in the order they are listed.** It does not warn when calls in one parallel batch conflict.
 
