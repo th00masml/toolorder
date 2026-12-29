@@ -15,7 +15,7 @@ classifiers = ["Framework :: Pytest", "Private :: Do Not Upload"]
 trajswap = "trajswap.plugin"
 
 [dependency-groups]
-dev = ["langchain-core>=1"]
+dev = ["langchain-core>=1", "openai>=2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "examples"]
