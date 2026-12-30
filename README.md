@@ -33,10 +33,8 @@ runs are not equivalent
 
 ## Install
 
-Not on PyPI. From a clone of this repository:
-
 ```
-pip install .
+pip install git+https://github.com/th00masml/toolorder
 ```
 
 Python 3.10 or newer. The only dependency is pytest. Tested on Linux, macOS and Windows with Python 3.10 to 3.14.
@@ -54,7 +52,7 @@ Save the first run with `pytest --toolorder-update`, read the file it writes und
 
 To compare two runs directly, use `assert_equivalent(expected, actual, rules)`.
 
-[`examples/test_shop.py`](examples/test_shop.py) is a complete example that runs without a model or an API key.
+[`examples/test_shop.py`](https://github.com/th00masml/toolorder/blob/main/examples/test_shop.py) is a complete example that runs without a model or an API key.
 
 ## The rule
 
@@ -77,7 +75,7 @@ Runs can be lists of OpenAI (Chat Completions or Responses), Anthropic or LangCh
 
 Yes, but how much depends on the environment. In repeated runs from [τ²-bench](https://github.com/sierra-research/tau2-bench), order alone made up between 4% and 39% of the edit distance between two runs of the same task. A read/write rule like this one removed 91–98% of that part in the retail, airline and banking environments, but only 58–66% in telecom. Those figures come from an earlier study with its own code, not from this package.
 
-[`benchmarks/tau2_retail.py`](benchmarks/tau2_retail.py) applies this package to the public retail runs:
+[`benchmarks/tau2_retail.py`](https://github.com/th00masml/toolorder/blob/main/benchmarks/tau2_retail.py) applies this package to the public retail runs:
 
 | Model | Pairs of runs | Identical | Equal after ignoring harmless swaps | Swapped call pairs | Of these harmless |
 |---|---|---|---|---|---|
@@ -86,7 +84,7 @@ Yes, but how much depends on the environment. In repeated runs from [τ²-bench]
 
 The number of swapped pairs and of harmless ones matches the earlier study exactly.
 
-A [live trial](benchmarks/LIVE_SHOP.md) with a small shop agent was less favourable. The rule made no mistake, but it removed only 16 of the 101 false alarms of a strict comparison. Most runs differed in which lookups they made or in the wording of a note. The two options above came from that. On [new tasks](benchmarks/LIVE_OPTIONS.md) they cut the remaining false alarms from 93 to 33, but they also hid a balance read too early and a note with the wrong text.
+A [live trial](https://github.com/th00masml/toolorder/blob/main/benchmarks/LIVE_SHOP.md) with a small shop agent was less favourable. The rule made no mistake, but it removed only 16 of the 101 false alarms of a strict comparison. Most runs differed in which lookups they made or in the wording of a note. The two options above came from that. On [new tasks](https://github.com/th00masml/toolorder/blob/main/benchmarks/LIVE_OPTIONS.md) they cut the remaining false alarms from 93 to 33, but they also hid a balance read too early and a note with the wrong text.
 
 ## Limits
 
@@ -108,4 +106,4 @@ uv run pytest
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](https://github.com/th00masml/toolorder/blob/main/LICENSE)
