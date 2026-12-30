@@ -1,4 +1,7 @@
 import json
+import sys
+
+import pytest
 
 HEAD = """
 import pytest
@@ -6,6 +9,12 @@ from trajswap import Effects
 RULES = {"get": Effects(reads="o"), "set": Effects(writes="o"), "note": Effects()}
 GET, SET, NOTE = ("get", {}), ("set", {}), ("note", {"text": "zażółć"})
 """
+
+
+@pytest.fixture(autouse=True)
+def no_bytecode(monkeypatch):
+    """Two versions of a test file with the same length, written in one second, would share their bytecode."""
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
 
 
 def run(pytester, body, *args):
