@@ -34,7 +34,7 @@ runs are not equivalent
 ## Install
 
 ```
-pip install git+https://github.com/th00masml/toolorder
+pip install toolorder
 ```
 
 Python 3.10 or newer. The only dependency is pytest. Tested on Linux, macOS and Windows with Python 3.10 to 3.14.
