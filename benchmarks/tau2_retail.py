@@ -1,4 +1,4 @@
-"""Apply trajswap to the public tau2-bench retail runs: four runs of each of 114 tasks, two models.
+"""Apply toolorder to the public tau2-bench retail runs: four runs of each of 114 tasks, two models.
 
 usage: python benchmarks/tau2_retail.py        downloads about 47 MB to benchmarks/data once
 """
@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path
 from urllib.request import urlretrieve
 
-from trajswap import Effects, compare
+from toolorder import Effects, compare
 
 SOURCE = "https://raw.githubusercontent.com/sierra-research/tau2-bench/9daa383b5fe51615248e320759c86a9e100ba5fa/data/tau2/"
 DATA = Path(__file__).parent / "data"

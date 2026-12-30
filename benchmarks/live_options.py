@@ -20,7 +20,7 @@ from pathlib import Path
 
 import live_shop
 from live_shop import ORDER, RULES
-from trajswap import Effects, compare
+from toolorder import Effects, compare
 
 SAVED = Path(__file__).parent / "live_options_runs.jsonl"
 TASKS = {

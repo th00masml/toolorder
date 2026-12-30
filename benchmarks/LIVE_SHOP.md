@@ -22,7 +22,7 @@
 
 ## What this means for the package
 
-For an agent like this one, `trajswap` alone would still fail a test in 85 of 360 comparisons. Two things would matter more than the swap rule: letting chosen lookups differ, and ignoring chosen free-text arguments. Both can hide real problems, such as an agent that skips a check, so they have to be switched on per tool. They were added afterwards and [checked on new tasks](LIVE_OPTIONS.md).
+For an agent like this one, `toolorder` alone would still fail a test in 85 of 360 comparisons. Two things would matter more than the swap rule: letting chosen lookups differ, and ignoring chosen free-text arguments. Both can hide real problems, such as an agent that skips a check, so they have to be switched on per tool. They were added afterwards and [checked on new tasks](LIVE_OPTIONS.md).
 
 ## Limits
 

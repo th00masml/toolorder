@@ -1,13 +1,13 @@
-# trajswap
+# toolorder
 
-[![tests](https://github.com/th00masml/trajswap/actions/workflows/tests.yml/badge.svg)](https://github.com/th00masml/trajswap/actions/workflows/tests.yml)
+[![tests](https://github.com/th00masml/toolorder/actions/workflows/tests.yml/badge.svg)](https://github.com/th00masml/toolorder/actions/workflows/tests.yml)
 
 Compare two AI agent runs and ignore only the tool-call reorderings that cannot matter.
 
-An agent rarely repeats itself exactly. It may check the weather and then the calendar, or the other way round. That is noise. If it refunds an order *before* checking it, that is a bug. A strict comparison fails on both, and an unordered one passes both. `trajswap` tells them apart from a short description of what each tool reads and writes.
+An agent rarely repeats itself exactly. It may check the weather and then the calendar, or the other way round. That is noise. If it refunds an order *before* checking it, that is a bug. A strict comparison fails on both, and an unordered one passes both. `toolorder` tells them apart from a short description of what each tool reads and writes.
 
 ```python
-from trajswap import Effects, compare
+from toolorder import Effects, compare
 
 rules = {
     "get_order": Effects(reads="order:{order_id}"),
@@ -50,7 +50,7 @@ def test_refund(check_run):
     check_run(my_agent("Refund order 7"), rules)
 ```
 
-Save the first run with `pytest --trajswap-update`, read the file it writes under `trajswap_baselines/`, and commit it. Without a saved run the test fails, so a missing file cannot pass unnoticed. To check several runs in one test, give each a `name=`. Saved runs contain the full tool arguments, so keep personal data and secrets out of them.
+Save the first run with `pytest --toolorder-update`, read the file it writes under `toolorder_baselines/`, and commit it. Without a saved run the test fails, so a missing file cannot pass unnoticed. To check several runs in one test, give each a `name=`. Saved runs contain the full tool arguments, so keep personal data and secrets out of them.
 
 To compare two runs directly, use `assert_equivalent(expected, actual, rules)`.
 

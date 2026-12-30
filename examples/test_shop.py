@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from trajswap import Effects, assert_equivalent
+from toolorder import Effects, assert_equivalent
 
 RULES = {
     "verify_identity": Effects(writes="identity"),

@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from trajswap import Call, Effects, assert_equivalent, compare
+from toolorder import Call, Effects, assert_equivalent, compare
 
 RULES = {
     "get": Effects(reads="order:{id}"),

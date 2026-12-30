@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from trajswap import Call, tool_calls
+from toolorder import Call, tool_calls
 
 WANT = [Call("get", {"id": 1}), Call("note", {})]
 

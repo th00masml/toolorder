@@ -1,4 +1,4 @@
-"""Run a small shop agent several times per task and compare its runs with trajswap.
+"""Run a small shop agent several times per task and compare its runs with toolorder.
 
 usage: python benchmarks/live_shop.py run [--runs 10] [--max-usd 1.0]   calls the Claude API (paid)
        python benchmarks/live_shop.py report                            reads the saved runs (free)
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
-from trajswap import Effects, compare
+from toolorder import Effects, compare
 
 MODEL, EFFORT = "claude-haiku-5-5", "low"
 INPUT_USD, OUTPUT_USD = 0.10e-6, 0.50e-6  # prompts up to 100,000 tokens; nothing is cached
@@ -169,7 +169,7 @@ def run_agent(client, budget, task):
                 results.append({"type": "tool_result", "tool_use_id": c.id, "content": reply})
         messages.append({"role": "user", "content": results})
     # The library must read the raw messages of the API exactly as this loop did.
-    assert compare(messages, [(c["name"], c["args"]) for c in calls], {}), "trajswap misread the run"
+    assert compare(messages, [(c["name"], c["args"]) for c in calls], {}), "toolorder misread the run"
     return {"task": task, "finished": response.stop_reason == "end_turn", "calls": calls, "state": shop.db,
             "answer": "".join(c.text for c in response.content if c.type == "text")}
 

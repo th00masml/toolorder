@@ -5,7 +5,7 @@ import pytest
 
 HEAD = """
 import pytest
-from trajswap import Effects
+from toolorder import Effects
 RULES = {"get": Effects(reads="o"), "set": Effects(writes="o"), "note": Effects()}
 GET, SET, NOTE = ("get", {}), ("set", {}), ("note", {"text": "zażółć"})
 """
@@ -26,10 +26,10 @@ def test_save_then_compare(pytester):
     body = "def test_x(check_run): check_run([{}], RULES)"
     result = run(pytester, body.format("GET, NOTE, SET"))
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*no saved run at*--trajswap-update*"])
+    result.stdout.fnmatch_lines(["*no saved run at*--toolorder-update*"])
 
-    run(pytester, body.format("GET, NOTE, SET"), "--trajswap-update").assert_outcomes(passed=1)
-    saved = pytester.path / "trajswap_baselines/test_a/test_x.json"
+    run(pytester, body.format("GET, NOTE, SET"), "--toolorder-update").assert_outcomes(passed=1)
+    saved = pytester.path / "toolorder_baselines/test_a/test_x.json"
     assert json.loads(saved.read_text(encoding="utf-8"))[1] == {"name": "note", "args": {"text": "zażółć"}}
 
     before = saved.read_bytes()
@@ -52,13 +52,13 @@ class TestA:
 class TestB:
     def test_y(self, check_run): check_run([NOTE], RULES)
 """
-    run(pytester, body, "--trajswap-update").assert_outcomes(passed=4)
-    assert len(list(pytester.path.glob("trajswap_baselines/test_a/*.json"))) == 5
+    run(pytester, body, "--toolorder-update").assert_outcomes(passed=4)
+    assert len(list(pytester.path.glob("toolorder_baselines/test_a/*.json"))) == 5
     run(pytester, body).assert_outcomes(passed=4)
 
 
 def test_two_unnamed_checks_are_an_error(pytester):
     body = "def test_x(check_run):\n    check_run([GET], RULES)\n    check_run([SET], RULES)"
-    result = run(pytester, body, "--trajswap-update")
+    result = run(pytester, body, "--toolorder-update")
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(["*give each call its own name=*"])
