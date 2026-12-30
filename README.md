@@ -1,5 +1,7 @@
 # trajswap
 
+[![tests](https://github.com/th00masml/trajswap/actions/workflows/tests.yml/badge.svg)](https://github.com/th00masml/trajswap/actions/workflows/tests.yml)
+
 Compare two AI agent runs and ignore only the tool-call reorderings that cannot matter.
 
 An agent rarely repeats itself exactly. It may check the weather and then the calendar, or the other way round. That is noise. If it refunds an order *before* checking it, that is a bug. A strict comparison fails on both, and an unordered one passes both. `trajswap` tells them apart from a short description of what each tool reads and writes.
@@ -37,7 +39,7 @@ Not on PyPI. From a clone of this repository:
 pip install .
 ```
 
-Python 3.10 or newer. The only dependency is pytest.
+Python 3.10 or newer. The only dependency is pytest. Tested on Linux, macOS and Windows with Python 3.10 to 3.14.
 
 ## In pytest
 
