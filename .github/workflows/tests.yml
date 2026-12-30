@@ -26,3 +26,33 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: uv run --locked python -VV
       - run: uv run --locked pytest
+
+  dependencies:
+    name: ${{ matrix.versions }} (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        versions: [oldest pytest, newest dependencies]
+        include:
+          - versions: oldest pytest
+            python: "3.10"
+            install: uv sync --locked && uv pip install pytest==8.0.0
+          - versions: newest dependencies
+            python: "3.14"
+            install: uv sync --upgrade
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: ${{ matrix.install }}
+      - run: uv pip list
+      - run: uv run --no-sync pytest # --no-sync keeps the versions installed above
